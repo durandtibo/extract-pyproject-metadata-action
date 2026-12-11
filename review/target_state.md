@@ -194,6 +194,7 @@ they read (the two tuples already exist):
 ALWAYS_READ_FIELDS = ("name", "version", "requires-python", "optional-dependencies")
 LOOKUP_FIELDS = ("dependencies",)
 
+
 def dynamic_field_warnings(project, dynamic, fields) -> list[ReportWarning]:
     """static-and-dynamic for a field that is set and dynamic, dynamic-field for one that is
     dynamic and not set, among ``fields``. ``name`` that is not set is an error (_read_name)."""
