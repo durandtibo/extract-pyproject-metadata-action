@@ -19,12 +19,13 @@ GIT = ["git", "-c", "user.name=test", "-c", "user.email=test@example.com"]
 def make_repository(path: Path, *, attributes: str, extra_files: tuple[str, ...] = ()) -> None:
     """Commit a minimal action in ``path`` with the given ``.gitattributes`` and extra files."""
     for name in (
+        "CODEOWNERS",
         "LICENSE",
-        "action.yaml",
         "README.md",
+        "SECURITY.md",
+        "action.yaml",
         "scripts/run.sh",
         "scripts/extract_metadata.py",
-        "scripts/compare_json.py",
         "src/extract_pyproject_metadata/__init__.py",
         "src/extract_pyproject_metadata/_vendor/licenses/LICENSE",
         *extra_files,
@@ -45,62 +46,66 @@ def run_check(cwd: Path) -> subprocess.CompletedProcess[str]:
     )
 
 
-# The allow list of this repository: the tests append one line to it (the last match wins).
+# The rules of this repository: the tests append one line to them (the last match wins).
 ATTRIBUTES = (ROOT_PATH / ".gitattributes").read_text(encoding="utf-8")
 
 
-def test_the_exported_files_of_this_repository_are_the_files_the_action_needs() -> None:
+def test_the_archive_of_this_repository_passes_the_check() -> None:
     result = run_check(ROOT_PATH)
 
     assert result.returncode == 0, result.stdout + result.stderr
-    assert "✅ The exported files are the expected ones" in result.stdout
+    assert "✅ The archive has the required files" in result.stdout
 
 
-def test_the_check_passes_when_only_the_runtime_files_are_exported(tmp_path: Path) -> None:
-    make_repository(tmp_path, attributes=ATTRIBUTES)
-
-    result = run_check(tmp_path)
-
-    assert result.returncode == 0, result.stdout + result.stderr
-    assert "✅ The exported files are the expected ones (11 entries)" in result.stdout
-
-
-@pytest.mark.parametrize(
-    "extra",
-    [
-        "/action.yaml export-ignore\n",
-        "/scripts/run.sh export-ignore\n",
-        "/src/extract_pyproject_metadata/__init__.py export-ignore\n",
-    ],
-)
-def test_the_check_fails_when_a_runtime_file_is_not_exported(tmp_path: Path, extra: str) -> None:
-    make_repository(tmp_path, attributes=ATTRIBUTES + extra)
-
-    result = run_check(tmp_path)
-
-    assert result.returncode == 1
-    assert "::error::The exported files differ from the files the action needs" in result.stdout
-
-
-def test_the_check_fails_when_a_file_that_the_action_does_not_need_is_exported(
-    tmp_path: Path,
-) -> None:
-    make_repository(tmp_path, attributes=ATTRIBUTES + "/scripts/compare_json.py -export-ignore\n")
-
-    result = run_check(tmp_path)
-
-    assert result.returncode == 1
-    assert "> scripts/compare_json.py" in result.stdout
-
-
-@pytest.mark.parametrize("name", ["CODEOWNERS", ".python-version", "new-file.txt"])
-def test_a_new_file_at_the_root_is_not_exported(tmp_path: Path, name: str) -> None:
+@pytest.mark.parametrize("name", ["CONTRIBUTING.md", ".python-version", "new-file.txt"])
+def test_a_new_file_at_the_root_is_exported(tmp_path: Path, name: str) -> None:
     make_repository(tmp_path, attributes=ATTRIBUTES, extra_files=(name,))
 
     result = run_check(tmp_path)
 
     assert result.returncode == 0, result.stdout + result.stderr
-    assert "✅ The exported files are the expected ones (11 entries)" in result.stdout
+    assert name in result.stdout.splitlines()
+
+
+@pytest.mark.parametrize(
+    "name",
+    ["README.md", "action.yaml", "scripts/run.sh", "src/extract_pyproject_metadata/__init__.py"],
+)
+def test_the_check_fails_when_a_required_file_is_not_exported(tmp_path: Path, name: str) -> None:
+    make_repository(tmp_path, attributes=f"{ATTRIBUTES}/{name} export-ignore\n")
+
+    result = run_check(tmp_path)
+
+    assert result.returncode == 1
+    assert f"::error::{name} is needed but is not exported" in result.stdout
+
+
+@pytest.mark.parametrize("directory", [".make", "dev", "review", "test-data", "tests"])
+def test_the_check_fails_when_an_ignored_directory_is_exported(
+    tmp_path: Path, directory: str
+) -> None:
+    make_repository(
+        tmp_path,
+        attributes=f"{ATTRIBUTES}/{directory}/ -export-ignore\n",
+        extra_files=(f"{directory}/file",),
+    )
+
+    result = run_check(tmp_path)
+
+    assert result.returncode == 1
+    assert f"::error::{directory}/ is exported but must be ignored" in result.stdout
+
+
+def test_the_check_fails_when_the_archive_is_too_big(tmp_path: Path) -> None:
+    make_repository(tmp_path, attributes=ATTRIBUTES)
+    (tmp_path / "big.bin").write_bytes(b"0" * 3_000_000)
+    subprocess.run([*GIT, "add", "-A"], cwd=tmp_path, check=True)
+    subprocess.run([*GIT, "commit", "-q", "-m", "big"], cwd=tmp_path, check=True)
+
+    result = run_check(tmp_path)
+
+    assert result.returncode == 1
+    assert "bytes, more than" in result.stdout
 
 
 STAGE_PATH = ROOT_PATH / "scripts" / "stage-action.sh"
@@ -114,8 +119,12 @@ def test_stage_action_puts_the_exported_files_of_a_ref_in_a_directory(tmp_path: 
 
     subprocess.run(["bash", str(STAGE_PATH), "HEAD", str(target)], cwd=repository, check=True)
 
-    assert sorted(str(p.relative_to(target)) for p in target.rglob("*") if p.is_file()) == [
+    assert sorted(p.relative_to(target).as_posix() for p in target.rglob("*") if p.is_file()) == [
+        ".gitattributes",
+        "CODEOWNERS",
         "LICENSE",
+        "README.md",
+        "SECURITY.md",
         "action.yaml",
         "scripts/extract_metadata.py",
         "scripts/run.sh",

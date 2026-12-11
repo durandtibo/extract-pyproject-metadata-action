@@ -139,14 +139,14 @@ module above it (`tests/test_layers.py` holds the ranks and is the source of the
   that changes. Set `permissions` on every job (also on jobs that call a reusable workflow) with the
   minimum permissions per job, and `timeout-minutes` on every job. Every workflow sets
   `permissions: {}` at the workflow level (it grants nothing), never a grant.
-- Only ship what the action needs at runtime: `action.yaml`, `LICENSE`, `scripts/run.sh`,
-  `scripts/extract_metadata.py` and the package `src/extract_pyproject_metadata/` are exported,
-  and `.gitattributes` marks everything else `export-ignore` (the default is `export-ignore` and
-  the files above are un-ignored: a new file is not shipped unless it is listed there). When the
-  action starts using a new file, un-ignore it there and add it to `dev/check_export.sh`.
-  Never make the action read tests, fixtures (`test-data/`) or other repo files that are not
-  exported. Check the exported set with `make check-export`
-  (`git archive --worktree-attributes HEAD | tar t`).
+- Ship everything by default and ignore only the directories that the action does not use at runtime
+  (`.gitattributes`: `.make/`, `dev/`, `review/`, `test-data/` and `tests/`). The archive is also
+  what tools such as OpenSSF Scorecard read (the GitHub tarball applies `export-ignore`), so
+  `README.md`, `SECURITY.md`, `CODEOWNERS` and `.github/` must stay in it. Do not ignore a small
+  file to save space. When the action starts using a new file, add it to `REQUIRED` in
+  `dev/check_export.sh`; if it is in an ignored directory, move it or stop ignoring the directory.
+  Never make the action read the ignored directories. Check the archive with `make check-export` (it
+  runs on the committed `HEAD`) or `git archive --worktree-attributes HEAD | tar t`.
 - Check workflow changes with `actionlint` when available.
 - Do not use `concurrency` in the workflows (`.github/workflows/`), in any form: stale queued
   runs are cancelled by `bot-cancel-stale-queued-runs.yaml`. A test checks it.
@@ -161,7 +161,7 @@ Files are prefixed by role:
   - `ci-type-checking.yaml`: pyright.
   - `ci-python.yaml`: the Python tests: unit and integration on the OS and Python matrix, and the
     property-based tests (job `properties`) on the standard Python versions.
-  - `ci-export.yaml`: checks the exported set (`make check-export`, `dev/check_export.sh`).
+  - `ci-export.yaml`: checks the archive (`make check-export`, `dev/check_export.sh`).
   - `ci-action.yaml`: runs the action as shipped: the first steps of each job stage the
     `git archive` of a ref in `.action/` (`scripts/stage-action.sh`) and every run is
     `uses: ./.action`. The ref is `HEAD` when its input `use-released` is `false` (the default;
@@ -300,9 +300,9 @@ Rules:
 - Tests have no side effects outside the runner: throwaway files only. The README example is
   checked by `tests/` without GitHub. If something cannot be tested in CI, write down which
   check covers it.
-- Check what is shipped: the action tests run the staged archive, so a file that the export hides
-  fails them; `make check-export` (`ci-export.yaml`) also checks the exported set and names the
-  file.
+- Check what is shipped: the archive (`make check-export`) must contain every file the action needs
+  and stay small, because `uses: ./` runs the whole checkout and hides a missing file. The action
+  tests also run the staged archive.
 - Set `timeout-minutes` and `fail-fast: false` (with `max-parallel`) on matrix jobs. Pass values
   through `env:`, never interpolate them in `run:` (a test checks it). Add a case or a job for every
   new input or output.

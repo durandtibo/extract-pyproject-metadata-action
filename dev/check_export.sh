@@ -1,35 +1,59 @@
 #!/usr/bin/env bash
-# Check that the files shipped to the consumers of the action (git archive, which applies the
-# export-ignore rules of .gitattributes) are exactly the files the action needs at runtime:
-# action.yaml, LICENSE, scripts/run.sh, scripts/extract_metadata.py and every tracked file of
-# src/extract_pyproject_metadata/. `uses: ./` runs the whole checkout, so a file marked
-# export-ignore by mistake would pass the tests and break the release. When the action starts
-# using a new file outside src/, add it to EXPECTED here and un-ignore it in .gitattributes.
+# Check the archive that the consumers of the action get (`git archive`, which applies the
+# export-ignore rules of .gitattributes, and which GitHub also serves as the tarball that tools
+# such as OpenSSF Scorecard read). The repository ships everything by default; this checks that:
+#   1. the files the action needs at runtime and the files the tools look for are exported
+#      (REQUIRED below),
+#   2. the directories that are not used at runtime are not exported (IGNORED below),
+#   3. the archive stays under MAX_BYTES, so a big file does not slip in.
+# `uses: ./` runs the whole checkout, so a file marked export-ignore by mistake would pass the
+# tests and break the release. When the action starts using a new file, add it to REQUIRED and
+# make sure .gitattributes does not ignore it.
+# It checks the files of HEAD, with the .gitattributes of the working tree.
 set -euo pipefail
 
-EXPECTED="LICENSE
+REQUIRED="CODEOWNERS
+LICENSE
+README.md
+SECURITY.md
 action.yaml
-scripts/
 scripts/extract_metadata.py
 scripts/run.sh
-src/
-src/extract_pyproject_metadata/"
+$(git ls-files src)"
 
-actual=$(git archive --worktree-attributes HEAD | tar t | LC_ALL=C sort)
-# The package: every tracked file of src/ and its directories, which `git ls-files` does not list.
-package=$(git ls-files src | LC_ALL=C sort)
-package_dirs=$(printf '%s\n' "$package" | while IFS= read -r file; do
-	dir=$(dirname "$file")
-	while [ "$dir" != "src/extract_pyproject_metadata" ] && [ "$dir" != "." ]; do
-		printf '%s/\n' "$dir"
-		dir=$(dirname "$dir")
-	done
-done)
-expected=$(printf '%s\n%s\n%s\n' "$EXPECTED" "$package" "$package_dirs" | sed '/^$/d' | LC_ALL=C sort -u)
+IGNORED=".make/
+dev/
+review/
+test-data/
+tests/"
 
-if [ "$actual" != "$expected" ]; then
-	echo "::error::The exported files differ from the files the action needs (see dev/check_export.sh)"
-	diff <(printf '%s\n' "$expected") <(printf '%s\n' "$actual") || true
-	exit 1
+# Maximum size of the archive in bytes (a tar is padded, so this is a rough budget).
+MAX_BYTES=2097152
+
+archive="$(mktemp)"
+trap 'rm -f "$archive"' EXIT
+git archive --worktree-attributes HEAD >"$archive"
+actual="$(tar tf "$archive" | LC_ALL=C sort)"
+size="$(wc -c <"$archive" | tr -d ' ')"
+
+status=0
+for f in $REQUIRED; do
+	if ! grep -Fxq -- "$f" <<<"$actual"; then
+		echo "::error::$f is needed but is not exported (check .gitattributes)"
+		status=1
+	fi
+done
+for d in $IGNORED; do
+	if grep -q -- "^${d//./\\.}" <<<"$actual"; then
+		echo "::error::$d is exported but must be ignored (check .gitattributes)"
+		status=1
+	fi
+done
+if [ "$size" -gt "$MAX_BYTES" ]; then
+	echo "::error::The archive is $size bytes, more than $MAX_BYTES: ignore the big files in .gitattributes"
+	status=1
 fi
-echo "✅ The exported files are the expected ones ($(printf '%s\n' "$actual" | wc -l | tr -d ' ') entries)"
+[ "$status" -eq 0 ] || exit 1
+
+echo "✅ The archive has the required files and is $size bytes:"
+printf '%s\n' "$actual"
