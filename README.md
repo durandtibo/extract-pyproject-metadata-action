@@ -378,10 +378,11 @@ fails when they are out of date, as the CI does. `test-data/<case>/` holds the g
 when a key is renamed, removed or changes type.
 
 To release: update the default `python-candidates` in `python_versions.py` **and** in
-`action.yaml` (every October; `maintenance.yaml` opens an issue; a test fails if they differ), check that `packaging` is current
-(`make vendor-packaging`), run `make check` and `make docs`, push the tag `vX.Y.Z` and create
-the GitHub release with its notes. Tags are immutable: a published tag is never moved or
-deleted, a fix is a new version, and workflows pin the exact tag (`@vX.Y.Z`).
+`action.yaml` (every October; `maintenance.yaml` opens an issue; a test fails if they differ),
+check that `packaging` is current (`make vendor-packaging`), run `make check` and `make docs`,
+push the tag `vX.Y.Z` and create the GitHub release with its notes. Tags are immutable: a
+published tag is never moved or deleted, a fix is a new version, and workflows pin the exact tag
+(`@vX.Y.Z`).
 
 ## Contributing
 
