@@ -1,11 +1,12 @@
-# Ship only what the action needs at runtime. Nothing is shipped unless it is listed below:
-# a new file at the root (a dotfile, CODEOWNERS, a lock file, ...) stays out of the release.
-# When the action starts using a new file, un-ignore it here and add it to dev/check_export.sh.
-* export-ignore
-/action.yaml -export-ignore
-/LICENSE -export-ignore
-/scripts/ -export-ignore
-/scripts/run.sh -export-ignore
-/scripts/extract_metadata.py -export-ignore
-/src/ -export-ignore
-/src/** -export-ignore
+# Ship everything the action and the tools that read the release archive need, and ignore only the
+# directories that are not used at runtime. OpenSSF Scorecard, for example, reads the repository
+# through the GitHub tarball, which applies export-ignore, and reports README.md, SECURITY.md,
+# CODEOWNERS or the workflows as missing when they are ignored.
+# Keep the list short: dev/check_export.sh checks the required files, that these directories are not
+# exported and the size of the archive. When the action starts using a file of an ignored directory,
+# move it or stop ignoring the directory.
+/.make/ export-ignore
+/dev/ export-ignore
+/review/ export-ignore
+/test-data/ export-ignore
+/tests/ export-ignore

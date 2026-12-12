@@ -1,6 +1,7 @@
 SHELL = /bin/bash
 
-include .make/all.mk
+# .make/ is not exported in the release archive (see .gitattributes), so skip it when it is missing.
+-include .make/all.mk
 
 PYTHON_RUN ?= uv run
 
@@ -39,7 +40,7 @@ test-properties: ## Run the property-based tests (needs the property group)
 	$(PYTHON_RUN) pytest -q tests/properties
 
 .PHONY: check-export
-check-export: ## Check that the exported files are the files the action needs
+check-export: ## Check that the archive has the files the action needs and ignores the unused directories
 	./dev/check_export.sh
 
 .PHONY: docs
