@@ -192,8 +192,8 @@ Conventions:
 - Each `ci-*` check is a `workflow_call` workflow that also has `workflow_dispatch`, so it can be
   run alone (the ones that take the `test-matrix` input have `workflow_call` only). Add a check as
   a new `ci-<name>.yaml` plus a job in `ci.yaml`.
-- Name test workflows by what they test: `ci-action` tests the action (as shipped, from `HEAD` or the newest tag),
-  `ci-python` tests the Python code.
+- Name test workflows by what they test: `ci-action` tests the action (as shipped, from `HEAD` or
+  the newest tag), `ci-python` tests the Python code.
 - Never write an OS or a Python version in a workflow matrix: read the lists from
   `durandtibo/workflow-config-action` through `lib-get-test-matrix.yaml`. A job that needs one
   runner or one version for an edge case writes it (`ubuntu-latest`, the Python the case needs).

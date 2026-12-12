@@ -148,7 +148,7 @@ action **as shipped**, put there by one step before it:
 I ran the archive of `HEAD` into a throw-away directory and `bash <dir>/scripts/run.sh` on a
 fixture: it works from the archive alone (16 files besides `_vendor`). Consequences:
 
-- **No twin steps.** One step per run, no `if:`, no `|| ` in the verify step, no test that
+- **No twin steps.** One step per run, no `if:`, no `||` in the verify step, no test that
   pairs the steps, and no "update 17 pins after a release": the nightly takes the newest tag
   (`git tag --list 'v*' --sort=-v:refname | head -n1`, an error if there is none).
 - **The local level now tests the export** (P11): a file that the action needs and
@@ -193,6 +193,7 @@ they read (the two tuples already exist):
 ```python
 ALWAYS_READ_FIELDS = ("name", "version", "requires-python", "optional-dependencies")
 LOOKUP_FIELDS = ("dependencies",)
+
 
 def dynamic_field_warnings(project, dynamic, fields) -> list[ReportWarning]:
     """static-and-dynamic for a field that is set and dynamic, dynamic-field for one that is
