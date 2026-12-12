@@ -33,6 +33,7 @@ nothing to install and no network (see [Prerequisites](#prerequisites)).
 - [Development](#development)
 - [Contributing](#contributing)
 - [Changelog](#changelog)
+- [Signed release archives](#signed-release-archives)
 - [License](#license)
 
 ## Features
@@ -393,6 +394,12 @@ how to run the checks.
 
 The release notes are on the
 [GitHub releases](https://github.com/durandtibo/extract-pyproject-metadata-action/releases) page.
+
+## Signed release archives
+
+A workflow attaches a source archive and its Sigstore bundle (`.sigstore.json`) to each new
+release. Check a downloaded archive with
+`gh attestation verify <archive> --repo durandtibo/extract-pyproject-metadata-action`.
 
 ## License
 

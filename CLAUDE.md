@@ -108,8 +108,9 @@ module above it (`tests/test_layers.py` holds the ranks and is the source of the
 - In the PR description, say what was changed, what was deliberately not
   changed, and any behaviour change (for example a changed input, default or
   output of the action).
-- Releases are made by hand with a tag `vX.Y.Z` (never from a PR) and a GitHub release; there is
-  no release workflow. Workflows pin the exact tag (`@v0.3.0`). The checklist is in the README.
+- Releases are made by hand with a tag `vX.Y.Z` (never from a PR) and a GitHub release; the only
+  release workflow, `release-sign-assets.yaml`, attaches a signed source archive to it. Workflows
+  pin the exact tag (`@v0.3.0`). The checklist is in the README.
   Do not create or move tags. Releases are immutable exact version tags: never create or move a
   floating tag (`v1`, `latest`) and do not document one as an option.
 - When a PR conflicts with `main`, merge `origin/main` into the branch and resolve the
@@ -174,6 +175,8 @@ Files are prefixed by role:
   (`uses: durandtibo/extract-pyproject-metadata-action@<sha>`, pinned). It is not part of `ci.yaml`
   (which runs nightly too, for the current code). There is no separate workflow for the released
   action.
+- `release-sign-assets.yaml`: on a published release (or manually for a tag), attaches a signed
+  source archive (Sigstore bundle) to the release so the Scorecard Signed-Releases check has assets.
 - `security-*.yaml`: dependency review and OSSF Scorecard.
 - `lib-get-test-matrix.yaml`: reusable workflow that loads the shared OS and Python matrix once
   (`os_matrix`, `os_macos`, `python_versions`, `python_versions_standard`, from
